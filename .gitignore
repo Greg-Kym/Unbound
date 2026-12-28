@@ -4,6 +4,7 @@
 *.import.tmp
 game/android/
 game/export_presets.cfg
+build/
 *.apk
 *.aab
 *.keystore
