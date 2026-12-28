@@ -63,10 +63,12 @@ var _net_target_vel: Vector3 = Vector3.ZERO
 var _net_target_facing: float = PI * 0.5
 var _net_on_floor: bool = true
 
-# Rig references
+# Rig & Skeletal AnimationPlayer references
 var _col_shape: CollisionShape3D
 var _visual_root: Node3D
 var _current_model: Node3D = null
+var _anim_player: AnimationPlayer = null
+var _current_anim: String = ""
 var _body_pivot: Node3D
 var _head_pivot: Node3D
 var _left_leg: Node3D
@@ -215,6 +217,13 @@ func apply_squad_profile(index: int) -> void:
 		_current_model = kid_scene.instantiate() as Node3D
 		_visual_root.add_child(_current_model)
 		UnboundMaterials.upgrade_scene_materials(_current_model, 0.15)
+		_anim_player = _current_model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		_current_anim = ""
+		if _anim_player:
+			for anim_name in _anim_player.get_animation_list():
+				var a: Animation = _anim_player.get_animation(anim_name)
+				if a and not anim_name.to_lower().contains("jump"):
+					a.loop_mode = Animation.LOOP_LINEAR
 		_body_pivot = _current_model.find_child("BodyPivot", true, false) as Node3D
 		_head_pivot = _current_model.find_child("HeadPivot", true, false) as Node3D
 		_left_leg = _current_model.find_child("LeftLeg", true, false) as Node3D
@@ -679,6 +688,38 @@ func _animate_character(delta: float, grounded: bool) -> void:
 			_facing_angle = atan2(velocity.x, velocity.z)
 
 	_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, _facing_angle, clamp(delta * 11.0, 0.0, 1.0))
+
+	# Priority: Drive TRUE skinned Skeleton3D AnimationPlayer clips with smooth crossfading!
+	if is_instance_valid(_anim_player):
+		var target_clip := "Idle"
+		var speed_scale := 1.0
+		if not grounded:
+			target_clip = "Jump"
+		elif is_crouching:
+			if horiz_speed > 0.20:
+				target_clip = "CrouchWalk"
+				speed_scale = clampf(horiz_speed / crouch_speed, 0.75, 1.4)
+			else:
+				target_clip = "CrouchIdle"
+		elif _hand_hold_partner != null and horiz_speed > 0.20:
+			target_clip = "HoldHands"
+			speed_scale = clampf(horiz_speed / (move_speed * 0.7), 0.75, 1.35)
+		elif horiz_speed > move_speed * 0.72:
+			target_clip = "Run"
+			speed_scale = clampf(horiz_speed / move_speed, 0.85, 1.35)
+		elif horiz_speed > 0.18:
+			target_clip = "Walk"
+			speed_scale = clampf(horiz_speed / (move_speed * 0.65), 0.75, 1.45)
+
+		if _anim_player.has_animation(target_clip):
+			if _current_anim != target_clip:
+				_current_anim = target_clip
+				_anim_player.play(target_clip, 0.16)
+			_anim_player.speed_scale = speed_scale
+
+		if _lantern_light and lantern_on:
+			_lantern_light.light_energy = 1.95 + sin(_idle_time * 7.3) * 0.18 + cos(_idle_time * 15.1) * 0.09
+		return
 
 	if grounded and horiz_speed > 0.12:
 		_walk_cycle += delta * horiz_speed * 3.8
