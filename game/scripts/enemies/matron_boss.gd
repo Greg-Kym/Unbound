@@ -71,11 +71,11 @@ func _build_visual_rig() -> void:
 		_right_leg = inst.find_child("RightLeg", true, false) as Node3D
 		_lantern_piv = inst.find_child("BossLanternPivot", true, false) as Node3D
 
-	# Sweeping Volumetric Brass-Green Lantern Spotlight + Dust Cone!
+	# Sweeping Volumetric Brass-Green Lantern Spotlight + Dust Cone (balanced moody energy — never neon red washout!)
 	var beam_anchor := Node3D.new()
 	beam_anchor.name = "LanternBeamAnchor"
 	if _lantern_piv:
-		beam_anchor.position = Vector3(0.0, -0.62, 0.0)
+		beam_anchor.position = Vector3(0.0, -0.54, 0.0)
 		_lantern_piv.add_child(beam_anchor)
 	else:
 		beam_anchor.position = Vector3(0.0, 2.2, 1.4)
@@ -83,26 +83,26 @@ func _build_visual_rig() -> void:
 
 	_beam_light = SpotLight3D.new()
 	_beam_light.light_color = Color("#C9DE76")
-	_beam_light.light_energy = 7.2
-	_beam_light.spot_range = 10.5
-	_beam_light.spot_angle = 30.0
+	_beam_light.light_energy = 3.2
+	_beam_light.spot_range = 9.5
+	_beam_light.spot_angle = 28.0
 	_beam_light.rotation_degrees = Vector3(-28.0, 180.0, 0.0)
 	beam_anchor.add_child(_beam_light)
 
 	_beam_cone = MeshInstance3D.new()
 	var cone := CylinderMesh.new()
-	cone.top_radius = 0.24
-	cone.bottom_radius = 2.35
-	cone.height = 6.2
+	cone.top_radius = 0.22
+	cone.bottom_radius = 2.15
+	cone.height = 5.8
 	cone.radial_segments = 18
 	cone.cap_top = false
 	cone.cap_bottom = false
 	_beam_cone.mesh = cone
 	_beam_cone.layers = 1 << 2
 	_beam_cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_beam_mat = UnboundMaterials.make_volumetric_shaft(Color("#C9DE76"), 0.56, 2.0)
+	_beam_mat = UnboundMaterials.make_volumetric_shaft(Color("#C9DE76"), 0.44, 2.2)
 	_beam_cone.material_override = _beam_mat
-	_beam_cone.position = Vector3(0.0, -1.35, 2.65)
+	_beam_cone.position = Vector3(0.0, -1.25, 2.45)
 	_beam_cone.rotation_degrees = Vector3(62.0, 0.0, 0.0)
 	beam_anchor.add_child(_beam_cone)
 
@@ -243,15 +243,19 @@ func _on_heavy_step() -> void:
 
 func _update_beam_mood() -> void:
 	var col := Color("#C9DE76")
-	var intensity := 0.56
+	var intensity := 0.44
+	var light_e := 3.2
 	if state == State.INVESTIGATE:
-		col = Color("#FFAE38")
-		intensity = 0.68
+		col = Color("#FFB048")
+		intensity = 0.52
+		light_e = 3.8
 	elif state == State.CHASE:
-		col = Color("#FF4626")
-		intensity = 0.85
+		col = Color("#E8683A")
+		intensity = 0.62
+		light_e = 4.2
 	if _beam_light:
 		_beam_light.light_color = col
+		_beam_light.light_energy = light_e
 	if _beam_mat:
 		_beam_mat.set_shader_parameter("shaft_color", col)
 		_beam_mat.set_shader_parameter("intensity", intensity)
@@ -266,9 +270,9 @@ func _animate_matron(delta: float) -> void:
 		_left_leg.rotation.x = stride * 0.42
 		_right_leg.rotation.x = -stride * 0.42
 	if _torso:
-		_torso.position.y = 1.15 + absf(cos(_walk_phase)) * 0.10
-		_torso.rotation.z = stride * 0.07
-		_torso.rotation.x = 0.24 if state == State.CHASE else 0.08
+		_torso.position.y = 0.85 + absf(cos(_walk_phase)) * 0.08
+		_torso.rotation.z = stride * 0.06
+		_torso.rotation.x = 0.18 if state == State.CHASE else 0.05
 	if _head:
 		var sweep: float = sin(Time.get_ticks_msec() * 0.0018) * (0.28 if state == State.INVESTIGATE else 0.14)
 		_head.rotation.y = sweep

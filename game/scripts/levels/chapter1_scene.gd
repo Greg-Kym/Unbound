@@ -157,14 +157,19 @@ func _build_zone_1a_rooftops() -> void:
 # ZONE 1B: THE CROOKED DORMITORY (X = 10 .. 28) — Stealth & Giant Beds!
 # ---------------------------------------------------------------------------
 func _build_zone_1b_dormitory() -> void:
-	# Three aged wooden dormitory floor bays + Gothic peeling olive walls + ENCLOSED TIMBER RAFTERS & HANGING LAUNDRY!
+	# Solid masonry transition facade dividing Outdoor Rooftop (1A) from Indoor Dormitory (1B) with open doorway arch!
+	_add_textured_wall(Vector3(9.1, 3.8, 0.0), Vector3(0.45, 2.8, 4.4), "cellar_brick", Color("#706460"), 0.20)
+	_add_textured_wall(Vector3(9.1, 1.2, -1.65), Vector3(0.45, 2.4, 1.1), "cellar_brick", Color("#706460"), 0.20)
+
+	# Three aged wooden dormitory floor bays + solid 4m lower foundation walls + Gothic peeling olive walls + ENCLOSED RAFTERS!
 	for i in range(3):
 		var bx: float = 12.0 + i * 6.0
 		_add_textured_floor(Vector3(bx, -0.25, 0.0), Vector3(6.0, 0.5, 4.2), "worn_wood", Color("#9E9288"), 0.12)
+		_add_foundation_apron(Vector3(bx, -2.3, 0.0), Vector3(6.02, 4.0, 4.2))
 		_spawn_glb("res://assets/models/dorm_arch_wall.glb", Vector3(bx, 0.0, -2.1), Vector3.ZERO, Vector3.ONE, 0.0)
 		_spawn_glb("res://assets/models/dorm_ceiling_rafters.glb", Vector3(bx, 0.0, 0.0), Vector3.ZERO, Vector3.ONE, 0.0)
 		_add_static_box_collider(Vector3(bx, 2.7, -2.1), Vector3(6.0, 5.4, 0.45))
-		_spawn_volumetric_shaft(Vector3(bx, 2.9, -0.7), Vector3(24.0, 0.0, -18.0), 1.25, 3.1, 6.2, Color("#7CB6E6"), 0.38)
+		_spawn_volumetric_shaft(Vector3(bx, 2.9, -0.7), Vector3(24.0, 0.0, -18.0), 1.25, 3.1, 6.2, Color("#7CB6E6"), 0.36)
 
 	# Real Poly Haven CC0 Antique Tilted Wardrobes & Towering Chest of Drawers (matching the_matron_dormitory.jpg!)
 	_spawn_cc0_prop("res://assets/models/ph_gothic_cabinet.glb", Vector3(17.4, 0.0, -1.65), Vector3(0.0, 0.18, -0.05), Vector3(0.88, 0.88, 0.88))
@@ -203,6 +208,7 @@ func _build_zone_1c_furnace_kitchen() -> void:
 	for i in range(3):
 		var kx: float = 30.0 + i * 5.6
 		_add_textured_floor(Vector3(kx, -0.25, 0.0), Vector3(5.6, 0.5, 4.2), "kitchen_tile", Color.WHITE, 0.34)
+		_add_foundation_apron(Vector3(kx, -2.3, 0.0), Vector3(5.62, 4.0, 4.2))
 		_add_textured_wall(Vector3(kx, 2.7, -2.1), Vector3(5.6, 5.4, 0.4), "cellar_brick", Color("#8C7D76"), 0.15)
 		_spawn_glb("res://assets/models/dorm_ceiling_rafters.glb", Vector3(kx, 0.15, 0.0), Vector3.ZERO, Vector3.ONE, 0.0)
 
@@ -234,10 +240,14 @@ func _build_zone_1c_furnace_kitchen() -> void:
 	# Rising Glowing Furnace Embers & Boiling Cauldron Steam
 	_spawn_ember_sparks(Vector3(33.5, 0.9, -0.1))
 
-	# Two Oversized Wooden Butcher Prep Tables (hiding tunnels underneath!)
+	# Two Oversized Real Poly Haven CC0 Timber Butcher Tables (open crouch hide tunnel underneath!)
 	for tx in [29.4, 39.2]:
-		_spawn_glb("res://assets/models/kitchen_table.glb", Vector3(tx, 0.0, -0.25), Vector3.ZERO, Vector3.ONE, 0.1)
-		_add_static_box_collider(Vector3(tx, 1.32, -0.25), Vector3(3.65, 0.24, 1.75))
+		var tbl_path := "res://assets/models/ph_wooden_table.glb" if ResourceLoader.exists("res://assets/models/ph_wooden_table.glb") else "res://assets/models/kitchen_table.glb"
+		if tbl_path.contains("ph_"):
+			_spawn_cc0_prop(tbl_path, Vector3(tx, 0.0, -0.25), Vector3.ZERO, Vector3(1.12, 1.05, 1.05))
+		else:
+			_spawn_glb(tbl_path, Vector3(tx, 0.0, -0.25), Vector3.ZERO, Vector3.ONE, 0.1)
+		_add_static_box_collider(Vector3(tx, 1.38, -0.25), Vector3(3.4, 0.26, 1.75))
 
 	_add_checkpoint(Vector3(27.8, 0.0, -0.65), "Zone 1C · The Furnace Kitchen")
 
@@ -249,6 +259,7 @@ func _build_zone_1d_flooded_cellar() -> void:
 	for i in range(4):
 		var cx: float = 47.0 + i * 6.0
 		_spawn_glb("res://assets/models/cellar_arch_bay.glb", Vector3(cx, 0.0, 0.0), Vector3.ZERO, Vector3.ONE, 0.42)
+		_add_foundation_apron(Vector3(cx, -2.6, 0.0), Vector3(6.02, 4.0, 4.4))
 		# Walkable wooden catwalk & flooded shallow floor collider (at Y = 0.02!)
 		_add_static_box_collider(Vector3(cx, -0.25, 0.0), Vector3(6.0, 0.5, 4.2))
 		_add_static_box_collider(Vector3(cx, 2.6, -2.15), Vector3(6.0, 5.6, 0.5))
@@ -337,12 +348,12 @@ func _setup_boss_and_interactive_props() -> void:
 		can.position = Vector3(can_x, 0.18, 0.35)
 		add_child(can)
 
-	# THE MATRON — Patrolling Boss across Dormitory (1B) & Furnace Kitchen (1C)!
+	# THE MATRON — Patrolling Boss strictly inside Dormitory (1B) & Furnace Kitchen (1C) (never pokes onto rooftop!)
 	_matron = MatronBoss.new()
 	_matron.name = "TheMatronBoss"
-	_matron.position = Vector3(21.5, 0.0, -0.35)
-	_matron.patrol_min_x = 12.2
-	_matron.patrol_max_x = 38.8
+	_matron.position = Vector3(22.5, 0.0, -0.35)
+	_matron.patrol_min_x = 15.8
+	_matron.patrol_max_x = 38.2
 	_matron.player_caught.connect(_on_player_caught)
 	_matron.step_thud.connect(func(_p): _camera.add_trauma(0.18))
 	add_child(_matron)
@@ -644,6 +655,16 @@ func _add_textured_floor(center: Vector3, size: Vector3, tex_key: String, tint: 
 	mi.material_override = UnboundMaterials.make_pbr(tex_key, tint, Vector2(size.x * 0.35, size.z * 0.35), wet)
 	add_child(mi)
 	_add_static_box_collider(center, size)
+
+
+func _add_foundation_apron(center: Vector3, size: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	mi.position = center
+	mi.material_override = UnboundMaterials.make_pbr("cellar_brick", Color("#4B423F"), Vector2(size.x * 0.3, size.y * 0.3), 0.15)
+	add_child(mi)
 
 
 func _add_textured_wall(center: Vector3, size: Vector3, tex_key: String, tint: Color, wet: float) -> void:
