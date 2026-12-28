@@ -8,10 +8,10 @@ uniform sampler2D reflection_tex : source_color, filter_linear;
 uniform vec4 water_tint : source_color = vec4(0.04, 0.07, 0.10, 1.0);
 uniform vec4 caustic_color : source_color = vec4(0.32, 0.68, 0.84, 1.0);
 
-uniform float reflection_strength : hint_range(0.0, 1.5) = 0.92;
-uniform float distortion_strength : hint_range(0.0, 0.06) = 0.016;
-uniform float rain_ripple_intensity : hint_range(0.0, 1.5) = 0.78;
-uniform float caustic_intensity : hint_range(0.0, 1.5) = 0.45;
+uniform float reflection_strength : hint_range(0.0, 1.5) = 0.96;
+uniform float distortion_strength : hint_range(0.0, 0.06) = 0.011;
+uniform float rain_ripple_intensity : hint_range(0.0, 1.5) = 0.62;
+uniform float caustic_intensity : hint_range(0.0, 1.5) = 0.22;
 uniform float edge_feather : hint_range(0.02, 0.45) = 0.16;
 uniform bool feather_puddle_edges = true;
 

@@ -45,12 +45,12 @@ func get_preset_label() -> String:
 func get_planar_scale() -> float:
 	match current_preset:
 		Preset.ULTRA:
-			return 0.50
+			return 0.36
 		Preset.BALANCED:
-			return 0.35
+			return 0.25
 		Preset.BATTERY:
-			return 0.22
-	return 0.50
+			return 0.16
+	return 0.36
 
 
 func get_particle_ratio() -> float:
@@ -70,13 +70,13 @@ func apply_preset(preset: Preset) -> void:
 	if vp:
 		match preset:
 			Preset.ULTRA:
-				vp.scaling_3d_scale = 1.0
-				vp.msaa_3d = Viewport.MSAA_4X
-			Preset.BALANCED:
-				vp.scaling_3d_scale = 0.85
+				vp.scaling_3d_scale = 0.92
 				vp.msaa_3d = Viewport.MSAA_2X
+			Preset.BALANCED:
+				vp.scaling_3d_scale = 0.80
+				vp.msaa_3d = Viewport.MSAA_DISABLED
 			Preset.BATTERY:
-				vp.scaling_3d_scale = 0.72
+				vp.scaling_3d_scale = 0.68
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 	_apply_environment_settings()
 	preset_changed.emit(current_preset)

@@ -10,6 +10,7 @@ static var _shader_pbr: Shader = preload("res://shaders/fresnel_rim_pbr.gdshader
 static var _shader_cloth_sss: Shader = preload("res://shaders/backlit_cloth_sss.gdshader")
 static var _shader_lantern: Shader = preload("res://shaders/glowing_lantern_fire.gdshader")
 static var _shader_shaft: Shader = preload("res://shaders/volumetric_shaft.gdshader")
+static var _shader_mist: Shader = preload("res://shaders/mist_sheet.gdshader")
 
 
 static func make_pbr(tex_key: String, tint: Color = Color.WHITE, uv_scale: Vector2 = Vector2.ONE,
@@ -68,6 +69,16 @@ static func make_volumetric_shaft(col: Color, intensity: float = 0.42, edge_soft
 	return mat
 
 
+static func make_mist_sheet(col: Color, opacity: float = 0.34, speed: float = 0.025, scale: float = 3.2) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader_mist
+	mat.set_shader_parameter("mist_color", col)
+	mat.set_shader_parameter("opacity", opacity)
+	mat.set_shader_parameter("speed", speed)
+	mat.set_shader_parameter("noise_scale", scale)
+	return mat
+
+
 static func make_void_black() -> StandardMaterial3D:
 	if _cache.has("void_black"):
 		return _cache["void_black"]
@@ -111,19 +122,21 @@ static func upgrade_scene_materials(root: Node, wetness_boost: float = 0.0) -> v
 
 static func _resolve_slot(mname: String, wetness_boost: float) -> Material:
 	if mname.contains("wet_slate"):
-		return make_pbr("wet_slate", Color(0.95, 1.0, 1.06), Vector2(1.4, 1.4), clamp(0.62 + wetness_boost, 0.0, 1.0), Color("#6AA7DA"), 0.52, 3.0)
+		return make_pbr("wet_slate", Color(0.92, 0.98, 1.04), Vector2(1.2, 1.2), clamp(0.45 + wetness_boost * 0.5, 0.0, 0.78), Color("#7CB2DA"), 0.28, 3.6)
 	if mname.contains("worn_wood"):
-		return make_pbr("worn_wood", Color(1.0, 0.96, 0.92), Vector2(1.2, 1.2), clamp(0.18 + wetness_boost * 0.4, 0.0, 0.8), Color("#8AB4D6"), 0.34, 3.6)
+		return make_pbr("worn_wood", Color(0.95, 0.90, 0.86), Vector2(1.1, 1.1), clamp(0.14 + wetness_boost * 0.3, 0.0, 0.6), Color("#8AB4D6"), 0.22, 3.8)
 	if mname.contains("dorm_wallpaper"):
-		return make_pbr("dorm_wallpaper", Color(0.95, 1.0, 0.92), Vector2(1.1, 1.1), 0.12, Color("#6C957A"), 0.20, 4.0)
+		return make_pbr("dorm_wallpaper", Color(0.92, 0.96, 0.90), Vector2(1.0, 1.0), 0.10, Color("#6C957A"), 0.14, 4.2)
 	if mname.contains("rusted_iron"):
-		return make_pbr("rusted_iron", Color(0.95, 0.95, 1.0), Vector2(1.5, 1.5), clamp(0.35 + wetness_boost * 0.5, 0.0, 0.9), Color("#8EC2EB"), 0.55, 2.8)
+		return make_pbr("rusted_iron", Color(0.92, 0.94, 0.98), Vector2(1.2, 1.2), clamp(0.28 + wetness_boost * 0.4, 0.0, 0.7), Color("#8BBBE0"), 0.34, 3.2)
 	if mname.contains("cellar_brick"):
-		return make_pbr("cellar_brick", Color(0.96, 0.92, 0.90), Vector2(1.3, 1.3), clamp(0.32 + wetness_boost * 0.6, 0.0, 0.95), Color("#709BC4"), 0.36, 3.5)
+		return make_pbr("cellar_brick", Color(0.96, 0.90, 0.86), Vector2(1.1, 1.1), clamp(0.18 + wetness_boost * 0.3, 0.0, 0.55), Color("#7EA5C6"), 0.22, 3.8)
 	if mname.contains("backlit_cloth"):
 		return make_backlit_cloth(Color("#666B60"), Color("#78A0C4"), 0.42)
+	if mname.contains("lantern_glow"):
+		return make_glowing_fire(Color("#FFE8A6"), Color("#FF8F24"), 7.8, 5.5)
 	if mname.contains("beacon_glow"):
-		return make_glowing_fire(Color("#D8FCFF"), Color("#2CD8FF"), 12.0, 2.2)
+		return make_glowing_fire(Color("#E6FDFF"), Color("#56E2FF"), 12.5, 1.8)
 	if mname.contains("void_face"):
 		return make_void_black()
 	if mname.contains("eye_glow"):

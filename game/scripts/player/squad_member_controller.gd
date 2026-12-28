@@ -148,20 +148,20 @@ func apply_squad_profile(index: int) -> void:
 	var prof: Dictionary = SquadProfiles.get_profile(squad_index)
 	_cloak_mat = UnboundMaterials.make_pbr(
 		"fabric_cloak",
-		prof["cloak_color"],
-		Vector2(2.2, 2.2),
-		prof["wetness"],
+		prof["cloak_color"] * 0.88,
+		Vector2(1.0, 1.0),
+		prof["wetness"] * 0.65,
 		prof["rim_color"],
-		0.72,
-		2.8,
-		0.10,
+		0.30,
+		3.8,
+		0.08,
 		true
 	)
 	_lantern_mat = UnboundMaterials.make_glowing_fire(
 		prof["lantern_core"],
 		prof["lantern_color"],
-		8.8,
-		7.2
+		7.0,
+		6.8
 	)
 	_apply_character_materials(_visual_root)
 	if _lantern_light:
@@ -387,7 +387,7 @@ func _animate_character(delta: float, input_x: float, input_z: float) -> void:
 
 	if _lantern_light and lantern_on:
 		var t: float = Time.get_ticks_msec() * 0.001
-		_lantern_light.light_energy = 2.6 + sin(t * 7.3) * 0.24 + cos(t * 15.1) * 0.12
+		_lantern_light.light_energy = 1.65 + sin(t * 7.3) * 0.16 + cos(t * 15.1) * 0.08
 
 
 func _update_contact_shadow() -> void:

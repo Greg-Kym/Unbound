@@ -10,7 +10,7 @@ uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap, repeat_ena
 
 uniform vec4 albedo_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform vec2 uv_scale = vec2(1.0, 1.0);
-uniform float normal_strength : hint_range(0.0, 2.5) = 1.15;
+uniform float normal_strength : hint_range(0.0, 2.5) = 0.85;
 uniform float ao_strength : hint_range(0.0, 1.5) = 1.0;
 uniform float roughness_scale : hint_range(0.1, 2.0) = 1.0;
 uniform float metallic_scale : hint_range(0.0, 1.5) = 1.0;
@@ -68,7 +68,7 @@ void fragment() {
 
 	AO = mix(1.0, orm.r, ao_strength);
 	AO_LIGHT_AFFECT = 0.78;
-	ROUGHNESS = clamp(mix(orm.g * roughness_scale, 0.14, local_wet), 0.08, 0.98);
+	ROUGHNESS = clamp(mix(orm.g * roughness_scale, 0.24, local_wet), 0.18, 0.98);
 	METALLIC = clamp(orm.b * metallic_scale, 0.0, 1.0);
 
 	// Crisp Fresnel rim light biased subtly upward toward moonlight/skylight

@@ -5,11 +5,11 @@ extends Camera3D
 # Smooth horizontal look-ahead, gentle diorama vertical follow, subtle breathing sway & thunder shake.
 
 @export var target: Node3D
-@export var base_offset: Vector3 = Vector3(0.0, 2.35, 7.6)
-@export var look_offset: Vector3 = Vector3(0.0, 1.15, 0.0)
+@export var base_offset: Vector3 = Vector3(0.0, 2.25, 8.3)
+@export var look_offset: Vector3 = Vector3(0.0, 1.65, 0.0)
 @export var smooth_speed: float = 4.6
-@export var look_ahead_x: float = 1.05
-@export var min_x: float = -4.5
+@export var look_ahead_x: float = 0.85
+@export var min_x: float = -1.6
 @export var max_x: float = 15.5
 
 var _trauma: float = 0.0

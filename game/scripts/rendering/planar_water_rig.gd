@@ -30,13 +30,14 @@ func _setup_subviewport() -> void:
 	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_sub_viewport.transparent_bg = false
 	_sub_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_sub_viewport.positional_shadow_atlas_size = 0
 	_sub_viewport.use_hdr_2d = false
 	add_child(_sub_viewport)
 
 	_refl_camera = Camera3D.new()
 	_refl_camera.name = "ReflectionCamera"
-	# Render everything EXCEPT layer 2 (water meshes) so water never reflects itself
-	_refl_camera.cull_mask = 0xFFFFF & ~(1 << (WATER_LAYER_BIT - 1))
+	# Exclude layer 2 (water itself) AND layer 3 (rain/mist particles) for fast 60 FPS reflections!
+	_refl_camera.cull_mask = 0xFFFFF & ~(1 << (WATER_LAYER_BIT - 1)) & ~(1 << 2)
 	_sub_viewport.add_child(_refl_camera)
 
 
