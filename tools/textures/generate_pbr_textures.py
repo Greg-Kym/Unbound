@@ -272,6 +272,41 @@ def gen_fabric_cloak():
     save_pbr_set("fabric_cloak", albedo, height, ao, roughness, metallic, normal_strength=1.4, blur_passes=2)
 
 
+def gen_kitchen_tile():
+    y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
+    cells = 8
+    cx = np.floor(x * cells).astype(np.int32)
+    cy = np.floor(y * cells).astype(np.int32)
+    fx = (x * cells) - cx
+    fy = (y * cells) - cy
+    checker = ((cx + cy) % 2).astype(np.float32)
+
+    sx = np.clip(np.minimum(fx, 1.0 - fx) / 0.065, 0.0, 1.0)
+    sy = np.clip(np.minimum(fy, 1.0 - fy) / 0.065, 0.0, 1.0)
+    tile_mask = np.minimum(sx, sy)
+    tile_mask = tile_mask * tile_mask * (3.0 - 2.0 * tile_mask)
+
+    grime = fbm(SIZE, 4, 4, 701)
+    grease = np.clip((fbm(SIZE, 3, 4, 702) - 0.36) * 2.4, 0.0, 1.0)
+    micro = fbm(SIZE, 12, 3, 703)
+
+    # Terracotta & dark charcoal checkered vintage Victorian kitchen tiles!
+    col_a = np.array([0.36, 0.17, 0.12], dtype=np.float32)
+    col_b = np.array([0.13, 0.14, 0.15], dtype=np.float32)
+    grout = np.array([0.07, 0.07, 0.075], dtype=np.float32)
+
+    tile_col = col_a[None, None, :] * (1.0 - checker[:, :, None]) + col_b[None, None, :] * checker[:, :, None]
+    tile_col *= (0.76 + 0.38 * micro - 0.24 * grime)[:, :, None]
+    albedo = grout[None, None, :] * (1.0 - tile_mask[:, :, None]) + tile_col * tile_mask[:, :, None]
+
+    height = tile_mask * (0.75 + 0.15 * micro)
+    ao = np.clip(0.22 + 0.78 * tile_mask * (0.82 + 0.18 * grime), 0.16, 1.0)
+    # Greasy glossy patches (0.20) contrasting matte grimy tiles (0.78) to catch warm furnace bloom!
+    roughness = np.clip(0.74 - 0.50 * grease + (1.0 - tile_mask) * 0.20, 0.20, 0.96)
+    metallic = np.full((SIZE, SIZE), 0.04, dtype=np.float32)
+    save_pbr_set("kitchen_tile", albedo, height, ao, roughness, metallic, normal_strength=3.0, blur_passes=2)
+
+
 if __name__ == "__main__":
     gen_wet_slate()
     gen_worn_wood()
@@ -279,4 +314,5 @@ if __name__ == "__main__":
     gen_rusted_iron()
     gen_cellar_brick()
     gen_fabric_cloak()
-    print("All 6 v2 seamless 1024x1024 PBR texture sets generated!")
+    gen_kitchen_tile()
+    print("All 7 v2 seamless 1024x1024 PBR texture sets generated!")
