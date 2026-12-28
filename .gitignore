@@ -15,6 +15,12 @@ build/
 *.blend2
 *.blend@
 
+# Poly Haven raw download cache (packed mobile GLBs live in game/assets/models/)
+tools/assets/_polyhaven_cache/
+models_drop/*.glb
+models_drop/*.fbx
+models_drop/*.obj
+
 # Python / Tooling
 __pycache__/
 *.pyc
