@@ -84,6 +84,13 @@ func _process(_delta: float) -> void:
 	if main_camera == null or _refl_camera == null:
 		return
 
+	# Cull off-screen planar reflections so distant zones cost 0 GPU time!
+	var active_range: float = water_size.x * 0.75 + 11.0
+	if absf(main_camera.global_position.x - global_position.x) > active_range:
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+
 	_refl_camera.fov = main_camera.fov
 	_refl_camera.near = main_camera.near
 	_refl_camera.far = main_camera.far

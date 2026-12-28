@@ -131,8 +131,14 @@ static func _resolve_slot(mname: String, wetness_boost: float) -> Material:
 		return make_pbr("rusted_iron", Color(0.92, 0.94, 0.98), Vector2(1.2, 1.2), clamp(0.28 + wetness_boost * 0.4, 0.0, 0.7), Color("#8BBBE0"), 0.34, 3.2)
 	if mname.contains("cellar_brick"):
 		return make_pbr("cellar_brick", Color(0.96, 0.90, 0.86), Vector2(1.1, 1.1), clamp(0.18 + wetness_boost * 0.3, 0.0, 0.55), Color("#7EA5C6"), 0.22, 3.8)
+	if mname.contains("kitchen_tile"):
+		return make_pbr("kitchen_tile", Color(1.0, 0.96, 0.92), Vector2(1.4, 1.4), clamp(0.32 + wetness_boost * 0.4, 0.0, 0.72), Color("#FFB074"), 0.26, 3.4)
 	if mname.contains("backlit_cloth"):
 		return make_backlit_cloth(Color("#666B60"), Color("#78A0C4"), 0.42)
+	if mname.contains("furnace_fire"):
+		return make_glowing_fire(Color("#FFE08C"), Color("#FF4D0A"), 12.5, 8.5)
+	if mname.contains("matron_lantern"):
+		return make_glowing_fire(Color("#F0FFAC"), Color("#A6C946"), 10.5, 4.8)
 	if mname.contains("lantern_glow"):
 		return make_glowing_fire(Color("#FFE8A6"), Color("#FF8F24"), 7.8, 5.5)
 	if mname.contains("beacon_glow"):

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/chapter1_scene.gd" id="1_ch1"]
+
+[node name="Chapter1_DormitoryOfStillWater" type="Node3D"]
+script = ExtResource("1_ch1")

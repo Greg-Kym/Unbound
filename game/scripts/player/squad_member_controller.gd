@@ -47,6 +47,8 @@ var _sync_timer: float = 0.0
 
 var _grabbed_crate: RigidBody3D = null
 var _grab_offset_x: float = 0.0
+var _held_can: DistractorCan = null
+var _step_sfx_timer: float = 0.0
 var _hand_hold_partner: SquadMemberController = null
 var _hand_tether_mesh: MeshInstance3D = null
 
@@ -87,6 +89,18 @@ func is_locally_controlled() -> bool:
 	if is_ai_buddy:
 		return false
 	return owner_peer_id == NetworkManager.get_local_peer_id()
+
+
+func is_hidden_under_cover() -> bool:
+	return is_crouching and _ceiling_ray != null and _ceiling_ray.is_colliding()
+
+
+func is_cranking_requested() -> bool:
+	if is_ai_buddy:
+		return true
+	if is_locally_controlled():
+		return Input.is_action_pressed("grab") or touch_grab_held
+	return false
 
 
 func _ready() -> void:
@@ -279,16 +293,35 @@ func _apply_lantern_visuals() -> void:
 func emit_ping() -> void:
 	if not input_enabled:
 		return
+	# If holding a distractor tin can, tapping HEY/LAMP tosses it forward in an arc!
+	if is_instance_valid(_held_can):
+		_toss_held_can()
+		return
 	var prof: Dictionary = SquadProfiles.get_profile(squad_index)
 	var col: Color = prof["lantern_color"]
+	AudioManager.play_sfx("sfx_ping", -5.5, 0.92 + squad_index * 0.08)
+	for boss in get_tree().get_nodes_in_group("boss_enemies"):
+		if boss is MatronBoss:
+			(boss as MatronBoss).alert_to_noise(global_position)
 	if NetworkManager.mode != NetworkManager.Mode.SOLO:
 		_rpc_ping.rpc(global_position + Vector3(0.0, 0.58, 0.0), col)
 	else:
 		_spawn_ping_ring(global_position + Vector3(0.0, 0.58, 0.0), col)
-		# Tell Solo AI Buddy to come crouch into a Boost stance right here!
 		for member in get_tree().get_nodes_in_group("squad_members"):
 			if member is SquadMemberController and (member as SquadMemberController).is_ai_buddy:
 				(member as SquadMemberController).command_ai_boost_at(global_position + Vector3(signf(sin(_facing_angle)) * 0.55, 0.0, 0.0))
+
+
+func _toss_held_can() -> void:
+	if not is_instance_valid(_held_can):
+		return
+	var can := _held_can
+	_held_can = null
+	var dir_x: float = signf(sin(_facing_angle))
+	if absf(dir_x) < 0.1:
+		dir_x = 1.0
+	can.global_position = global_position + Vector3(dir_x * 0.45, 0.65, 0.0)
+	can.throw_with_velocity(Vector3(dir_x * 6.8, 4.6, 0.0))
 
 
 func command_ai_boost_at(spot: Vector3) -> void:
@@ -409,6 +442,18 @@ func _step_local_player(delta: float) -> void:
 		var dx: float = target_crate_x - _grabbed_crate.global_position.x
 		_grabbed_crate.linear_velocity.x = clamp(dx * 12.5, -push_speed * 1.35, push_speed * 1.35)
 		_grabbed_crate.linear_velocity.z = 0.0
+
+	if is_instance_valid(_held_can):
+		_held_can.global_position = global_position + Vector3(signf(sin(_facing_angle)) * 0.28, 0.48, 0.12)
+
+	# Soft procedural footstep cadence (wood vs flooded cellar water!)
+	var h_spd: float = Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and h_spd > 0.6:
+		_step_sfx_timer -= delta
+		if _step_sfx_timer <= 0.0:
+			_step_sfx_timer = 0.34 if is_crouching else 0.24
+			var sfx: String = "sfx_step_water" if global_position.x > 44.0 else "sfx_step_wood"
+			AudioManager.play_sfx(sfx, -14.0 if is_crouching else -9.0, randf_range(0.90, 1.12))
 
 	if global_position.y < -6.0:
 		global_position = Vector3(-0.6, 0.6, 0.15)
@@ -585,9 +630,13 @@ func _handle_grab_and_coop(want_grab: bool, input_x: float) -> void:
 		else:
 			_hand_hold_partner = null
 
-	# Priority 2: Grab & Push Wooden Crate!
-	if _grabbed_crate == null and is_on_floor():
+	# Priority 2: Pick up a Distractor Tin Can OR Grab & Push Wooden Crate!
+	if _grabbed_crate == null and _held_can == null and is_on_floor():
 		for body in _grab_area.get_overlapping_bodies():
+			if body is DistractorCan:
+				_held_can = body as DistractorCan
+				_held_can.freeze = true
+				return
 			if body is RigidBody3D and body.is_in_group("pushable"):
 				_grabbed_crate = body as RigidBody3D
 				_grab_offset_x = signf(_grabbed_crate.global_position.x - global_position.x)

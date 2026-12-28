@@ -7,7 +7,7 @@ config_version=5
 
 config/name="UNBOUND"
 config/description="2.5D Atmospheric Co-op Horror Platformer"
-run/main_scene="res://scenes/zone1a_lookdev.tscn"
+run/main_scene="res://scenes/chapter1_dormitory.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
@@ -16,6 +16,7 @@ config/icon="res://icon.svg"
 SquadProfiles="*res://scripts/autoload/squad_profiles.gd"
 GraphicsManager="*res://scripts/autoload/graphics_manager.gd"
 NetworkManager="*res://scripts/autoload/network_manager.gd"
+AudioManager="*res://scripts/autoload/audio_manager.gd"
 
 [display]
 
