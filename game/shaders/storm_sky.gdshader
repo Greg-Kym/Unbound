@@ -1,12 +1,12 @@
 shader_type sky;
 
-// UNBOUND — Animated Billowing Storm-Cloud Sky Shader (Little Nightmares II x Limbo)
-// Replaces empty flat navy void with luminous misty storm clouds & lighthouse backlit glow.
+// UNBOUND — Deep Midnight Storm-Cloud Sky Shader (Little Nightmares II x Limbo)
+// True moody midnight atmosphere with dark storm clouds & subtle silver-cyan lighthouse halo.
 
-uniform vec3 zenith_color : source_color = vec3(0.06, 0.10, 0.15);
-uniform vec3 mid_cloud_color : source_color = vec3(0.15, 0.23, 0.30);
-uniform vec3 horizon_mist_color : source_color = vec3(0.36, 0.49, 0.58);
-uniform vec3 beacon_halo_color : source_color = vec3(0.58, 0.86, 0.96);
+uniform vec3 zenith_color : source_color = vec3(0.015, 0.025, 0.045);
+uniform vec3 mid_cloud_color : source_color = vec3(0.05, 0.085, 0.125);
+uniform vec3 horizon_mist_color : source_color = vec3(0.11, 0.17, 0.23);
+uniform vec3 beacon_halo_color : source_color = vec3(0.32, 0.56, 0.68);
 uniform vec3 beacon_direction = vec3(-0.08, 0.23, -0.97);
 uniform float cloud_speed : hint_range(0.0, 0.2) = 0.014;
 uniform float lightning_flash : hint_range(0.0, 3.0) = 0.0;
