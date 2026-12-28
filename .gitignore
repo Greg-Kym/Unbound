@@ -20,6 +20,14 @@ __pycache__/
 .venv/
 venv/
 
+# Raw voice/foley drop-box recordings (mastered assets live in game/assets/audio/)
+audio_drop/*.wav
+audio_drop/*.mp3
+audio_drop/*.m4a
+audio_drop/*.ogg
+audio_drop/*.aac
+audio_drop/*.flac
+
 # OS & Editors
 .DS_Store
 Thumbs.db
