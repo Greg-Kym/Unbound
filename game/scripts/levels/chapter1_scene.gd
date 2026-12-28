@@ -16,6 +16,8 @@ var _escape_panel: Control
 
 var _matron: MatronBoss
 var _giant_gear: Node3D
+var _fan_blades: Array[Node3D] = []
+var _cinema_mat: ShaderMaterial
 var _thunder_light: DirectionalLight3D
 var _sky_mat: ShaderMaterial
 var _thunder_timer: float = 8.0
@@ -155,13 +157,22 @@ func _build_zone_1a_rooftops() -> void:
 # ZONE 1B: THE CROOKED DORMITORY (X = 10 .. 28) — Stealth & Giant Beds!
 # ---------------------------------------------------------------------------
 func _build_zone_1b_dormitory() -> void:
-	# Three aged wooden dormitory floor bays + Gothic peeling olive walls
+	# Three aged wooden dormitory floor bays + Gothic peeling olive walls + ENCLOSED TIMBER RAFTERS & HANGING LAUNDRY!
 	for i in range(3):
 		var bx: float = 12.0 + i * 6.0
 		_add_textured_floor(Vector3(bx, -0.25, 0.0), Vector3(6.0, 0.5, 4.2), "worn_wood", Color("#9E9288"), 0.12)
 		_spawn_glb("res://assets/models/dorm_arch_wall.glb", Vector3(bx, 0.0, -2.1), Vector3.ZERO, Vector3.ONE, 0.0)
+		_spawn_glb("res://assets/models/dorm_ceiling_rafters.glb", Vector3(bx, 0.0, 0.0), Vector3.ZERO, Vector3.ONE, 0.0)
 		_add_static_box_collider(Vector3(bx, 2.7, -2.1), Vector3(6.0, 5.4, 0.45))
 		_spawn_volumetric_shaft(Vector3(bx, 2.9, -0.7), Vector3(24.0, 0.0, -18.0), 1.25, 3.1, 6.2, Color("#7CB6E6"), 0.38)
+
+	# Real Poly Haven CC0 Antique Tilted Wardrobes & Towering Chest of Drawers (matching the_matron_dormitory.jpg!)
+	_spawn_cc0_prop("res://assets/models/ph_gothic_cabinet.glb", Vector3(17.4, 0.0, -1.65), Vector3(0.0, 0.18, -0.05), Vector3(0.88, 0.88, 0.88))
+	_spawn_cc0_prop("res://assets/models/ph_vintage_drawer.glb", Vector3(19.6, 0.0, -1.55), Vector3(0.0, -0.14, 0.06), Vector3(0.85, 0.85, 0.85))
+	_spawn_cc0_prop("res://assets/models/ph_gothic_cabinet.glb", Vector3(26.2, 0.0, -1.65), Vector3(0.0, -0.22, 0.04), Vector3(0.92, 0.92, 0.92))
+
+	# Static ReflectionProbe for realistic bounced wood/wall sheen at 0 per-frame GPU cost!
+	_add_zone_reflection_probe(Vector3(18.5, 2.2, 0.0), Vector3(19.0, 6.5, 6.0))
 
 	# Two Giant Four-Poster Orphanage Beds (Safe crouch hiding tunnels against The Matron!)
 	for bed_x in [14.2, 23.2]:
@@ -193,6 +204,20 @@ func _build_zone_1c_furnace_kitchen() -> void:
 		var kx: float = 30.0 + i * 5.6
 		_add_textured_floor(Vector3(kx, -0.25, 0.0), Vector3(5.6, 0.5, 4.2), "kitchen_tile", Color.WHITE, 0.34)
 		_add_textured_wall(Vector3(kx, 2.7, -2.1), Vector3(5.6, 5.4, 0.4), "cellar_brick", Color("#8C7D76"), 0.15)
+		_spawn_glb("res://assets/models/dorm_ceiling_rafters.glb", Vector3(kx, 0.15, 0.0), Vector3.ZERO, Vector3.ONE, 0.0)
+
+	# TWO GIANT BACKLIT SPINNING CIRCULAR EXHAUST FANS high on the kitchen wall (straight out of Zone 1C Concept Art!)
+	for fx in [30.6, 37.2]:
+		var fan := _spawn_glb("res://assets/models/kitchen_exhaust_fan.glb", Vector3(fx, 4.05, -1.88), Vector3.ZERO, Vector3(0.92, 0.92, 0.92), 0.1)
+		var blades := fan.find_child("FanBlades", true, false) as Node3D
+		if blades:
+			_fan_blades.append(blades)
+		_spawn_volumetric_shaft(Vector3(fx, 2.6, -0.55), Vector3(28.0, 0.0, 0.0), 0.85, 2.5, 5.2, Color("#8CC8F2"), 0.44)
+
+	# Real Poly Haven CC0 Enamel Pots & Aged Wooden Buckets for Kitchen storytelling clutter!
+	_spawn_cc0_prop("res://assets/models/ph_enamel_pot.glb", Vector3(30.4, 1.45, -0.25), Vector3(0, 0.4, 0), Vector3(0.95, 0.95, 0.95))
+	_spawn_cc0_prop("res://assets/models/ph_wooden_bucket.glb", Vector3(36.2, 0.0, -1.2), Vector3(0, 0.2, 0), Vector3(0.95, 0.95, 0.95))
+	_add_zone_reflection_probe(Vector3(35.5, 2.2, 0.0), Vector3(17.5, 6.5, 6.0))
 
 	# Colossal Cast-Iron Coal Furnace Stove pouring rich fiery orange ACES bloom!
 	_spawn_glb("res://assets/models/furnace_stove.glb", Vector3(33.5, 0.0, -1.15), Vector3.ZERO, Vector3.ONE, 0.1)
@@ -297,7 +322,12 @@ func _setup_boss_and_interactive_props() -> void:
 	cbox.size = Vector3(0.90, 0.90, 0.90)
 	ccol.shape = cbox
 	_pushable_crate.add_child(ccol)
-	var cmesh := _spawn_glb("res://assets/models/wooden_crate.glb", Vector3(0, -0.45, 0), Vector3.ZERO, Vector3.ONE, 0.12)
+	var crate_glb := "res://assets/models/ph_wooden_crate.glb" if ResourceLoader.exists("res://assets/models/ph_wooden_crate.glb") else "res://assets/models/wooden_crate.glb"
+	var cmesh: Node3D
+	if crate_glb.contains("ph_"):
+		cmesh = _spawn_cc0_prop(crate_glb, Vector3(0, -0.45, 0), Vector3.ZERO, Vector3.ONE)
+	else:
+		cmesh = _spawn_glb(crate_glb, Vector3(0, -0.45, 0), Vector3.ZERO, Vector3.ONE, 0.12)
 	cmesh.reparent(_pushable_crate, false)
 	add_child(_pushable_crate)
 
@@ -414,6 +444,18 @@ func _setup_ui_overlays() -> void:
 	_lobby.name = "LobbyOverlay"
 	_lobby.play_requested.connect(_on_match_started)
 	add_child(_lobby)
+
+	# Stop-Motion Cinema Post-Process Vignette, Film Grain & Matron Tension Pulse!
+	var cinema_layer := CanvasLayer.new()
+	cinema_layer.layer = 5
+	add_child(cinema_layer)
+	var cinema_rect := ColorRect.new()
+	cinema_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cinema_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cinema_mat = ShaderMaterial.new()
+	_cinema_mat.shader = preload("res://shaders/cinematic_grade.gdshader")
+	cinema_rect.material = _cinema_mat
+	cinema_layer.add_child(cinema_rect)
 
 	# Subtle top-center atmospheric zone / checkpoint toast banner
 	var ui_layer := CanvasLayer.new()
@@ -619,15 +661,42 @@ func _add_wrought_iron_lantern(pos: Vector3, col: Color, energy: float) -> void:
 	var holder := Node3D.new()
 	holder.position = pos
 	add_child(holder)
-	var lantern := _spawn_glb("res://assets/models/wrought_iron_lantern.glb", Vector3.ZERO, Vector3(0, 0.35, 0), Vector3(1.15, 1.15, 1.15), 0.2)
+	var lan_path := "res://assets/models/ph_lantern.glb" if ResourceLoader.exists("res://assets/models/ph_lantern.glb") else "res://assets/models/wrought_iron_lantern.glb"
+	var lantern: Node3D
+	if lan_path.contains("ph_"):
+		lantern = _spawn_cc0_prop(lan_path, Vector3.ZERO, Vector3(0, 0.35, 0), Vector3(1.05, 1.05, 1.05))
+	else:
+		lantern = _spawn_glb(lan_path, Vector3.ZERO, Vector3(0, 0.35, 0), Vector3(1.15, 1.15, 1.15), 0.2)
 	lantern.reparent(holder, false)
 	var light := OmniLight3D.new()
-	light.position.y = 0.30
+	light.position.y = 0.28
 	light.light_color = col
 	light.light_energy = energy
 	light.omni_range = 6.4
 	light.omni_attenuation = 1.55
 	holder.add_child(light)
+
+
+func _spawn_cc0_prop(path: String, pos: Vector3, rot: Vector3, scl: Vector3) -> Node3D:
+	if not ResourceLoader.exists(path):
+		return Node3D.new()
+	var scene: PackedScene = load(path)
+	var inst := scene.instantiate() as Node3D
+	inst.position = pos
+	inst.rotation = rot
+	inst.scale = scl
+	add_child(inst)
+	return inst
+
+
+func _add_zone_reflection_probe(pos: Vector3, box_size: Vector3) -> void:
+	var probe := ReflectionProbe.new()
+	probe.position = pos
+	probe.size = box_size
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.intensity = 0.85
+	probe.ambient_mode = ReflectionProbe.AMBIENT_ENVIRONMENT
+	add_child(probe)
 
 
 func _spawn_mist_sheet(pos: Vector3, sz: Vector2, col: Color, opacity: float, speed: float, noise_scale: float) -> void:
@@ -696,6 +765,21 @@ func _add_static_box_collider(center: Vector3, size: Vector3) -> void:
 func _process(delta: float) -> void:
 	if _giant_gear:
 		_giant_gear.rotation.z -= delta * 0.16
+
+	for blades in _fan_blades:
+		if is_instance_valid(blades):
+			blades.rotation.z += delta * 2.4
+
+	# Dynamic cinematic vignette crimson heartbeat pulse when The Matron hunts nearby!
+	if _cinema_mat and is_instance_valid(_matron) and _hud.visible and is_instance_valid(_hud.player):
+		var d_boss: float = absf(_hud.player.global_position.x - _matron.global_position.x)
+		var target_danger: float = 0.0
+		if _matron.state == MatronBoss.State.CHASE:
+			target_danger = 0.92
+		elif d_boss < 7.5:
+			target_danger = clampf((7.5 - d_boss) / 7.5 * 0.55, 0.0, 0.55)
+		var cur_d: float = float(_cinema_mat.get_shader_parameter("danger_pulse"))
+		_cinema_mat.set_shader_parameter("danger_pulse", lerpf(cur_d, target_danger, clampf(delta * 4.0, 0.0, 1.0)))
 
 	# Crossfade atmospheric horror soundscape dynamically as player crosses zones!
 	if _hud.visible and is_instance_valid(_hud.player):

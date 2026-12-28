@@ -24,12 +24,14 @@ func _ready() -> void:
 	col.position.y = 1.0
 	add_child(col)
 
-	var scene: PackedScene = load("res://assets/models/wrought_iron_lantern.glb")
+	var lan_path := "res://assets/models/ph_lantern.glb" if ResourceLoader.exists("res://assets/models/ph_lantern.glb") else "res://assets/models/wrought_iron_lantern.glb"
+	var scene: PackedScene = load(lan_path)
 	if scene:
 		var inst := scene.instantiate() as Node3D
-		inst.scale = Vector3(1.35, 1.35, 1.35)
+		inst.scale = Vector3(1.15, 1.15, 1.15)
 		add_child(inst)
-		UnboundMaterials.upgrade_scene_materials(inst, 0.2)
+		if lan_path.contains("wrought_iron"):
+			UnboundMaterials.upgrade_scene_materials(inst, 0.2)
 		_flame_mat = UnboundMaterials.make_glowing_fire(Color("#FFE8A6"), Color("#FF8F24"), 0.1, 5.5)
 		_override_core(inst)
 
