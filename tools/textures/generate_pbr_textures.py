@@ -1,7 +1,9 @@
 """
-UNBOUND — Procedural Seamless PBR Texture Generator (1024x1024)
-Generates tileable Albedo, Tangent-Space Normal, and Packed ORM (R=AO, G=Roughness, B=Metallic)
-textures for Godot 4.7 Mobile Vulkan.
+UNBOUND — Procedural Seamless PBR Texture Generator v2 (1024x1024)
+Phase 1.5 Visual Overhaul:
+  - Softly pre-blurred bevel heights (eliminates spiky sparkle specular dots on mobile)
+  - Anti-aliased organic cloth fabric (eliminates horizontal Moire striping on characters)
+  - Painterly stop-motion Little Nightmares albedo & roughness balance
 """
 import os
 import math
@@ -14,14 +16,12 @@ SIZE = 1024
 
 
 def tileable_noise(size: int, freq: int, seed: int) -> np.ndarray:
-    """Smooth periodic 2D value noise tiled seamlessly across [0, size)."""
     rng = np.random.default_rng(seed)
     grid = rng.random((freq, freq), dtype=np.float32)
     coords = np.linspace(0, freq, size, endpoint=False, dtype=np.float32)
     x0 = np.floor(coords).astype(np.int32) % freq
     x1 = (x0 + 1) % freq
     fx = coords - np.floor(coords)
-    # Quintic smoothstep
     ux = fx * fx * fx * (fx * (fx * 6.0 - 15.0) + 10.0)
     uy = ux[:, None]
     ux_row = ux[None, :]
@@ -49,19 +49,28 @@ def fbm(size: int, base_freq: int, octaves: int, seed: int, persistence: float =
     return total / norm
 
 
-def height_to_normal(height: np.ndarray, strength: float = 4.0) -> np.ndarray:
-    """Sobel-based seamless tangent-space normal map (+Y green up / OpenGL for Godot)."""
-    h_l = np.roll(height, 1, axis=1)
-    h_r = np.roll(height, -1, axis=1)
-    h_u = np.roll(height, 1, axis=0)
-    h_d = np.roll(height, -1, axis=0)
+def blur_periodic(img: np.ndarray, passes: int = 2) -> np.ndarray:
+    """Fast tileable 3x3 binomial blur to give stone/brick bevels smooth painterly speculars."""
+    out = img.astype(np.float32)
+    for _ in range(passes):
+        h = (np.roll(out, 1, axis=1) + 2.0 * out + np.roll(out, -1, axis=1)) * 0.25
+        out = (np.roll(h, 1, axis=0) + 2.0 * h + np.roll(h, -1, axis=0)) * 0.25
+    return out
+
+
+def height_to_normal(height: np.ndarray, strength: float = 3.2, blur_passes: int = 2) -> np.ndarray:
+    smooth_h = blur_periodic(height, passes=blur_passes)
+    h_l = np.roll(smooth_h, 1, axis=1)
+    h_r = np.roll(smooth_h, -1, axis=1)
+    h_u = np.roll(smooth_h, 1, axis=0)
+    h_d = np.roll(smooth_h, -1, axis=0)
 
     dx = (h_r - h_l) * strength
     dy = (h_d - h_u) * strength
 
     nx = -dx
     ny = -dy
-    nz = np.ones_like(height, dtype=np.float32)
+    nz = np.ones_like(smooth_h, dtype=np.float32)
     length = np.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6
     nx /= length
     ny /= length
@@ -73,25 +82,25 @@ def height_to_normal(height: np.ndarray, strength: float = 4.0) -> np.ndarray:
 
 def save_pbr_set(name: str, albedo_rgb: np.ndarray, height: np.ndarray,
                  ao: np.ndarray, roughness: np.ndarray, metallic: np.ndarray,
-                 normal_strength: float = 5.0):
-    albedo_img = Image.fromarray(np.clip(albedo_rgb * 255.0, 0, 255).astype(np.uint8), mode="RGB")
-    normal_img = Image.fromarray(height_to_normal(height, normal_strength), mode="RGB")
+                 normal_strength: float = 3.2, blur_passes: int = 2):
+    albedo_img = Image.fromarray(np.clip(albedo_rgb * 255.0, 0, 255).astype(np.uint8))
+    normal_img = Image.fromarray(height_to_normal(height, normal_strength, blur_passes))
     orm = np.stack([
         np.clip(ao * 255.0, 0, 255),
         np.clip(roughness * 255.0, 0, 255),
         np.clip(metallic * 255.0, 0, 255),
     ], axis=-1).astype(np.uint8)
-    orm_img = Image.fromarray(orm, mode="RGB")
+    orm_img = Image.fromarray(orm)
 
     albedo_img.save(os.path.join(OUT_DIR, f"{name}_albedo.png"), optimize=True)
     normal_img.save(os.path.join(OUT_DIR, f"{name}_normal.png"), optimize=True)
     orm_img.save(os.path.join(OUT_DIR, f"{name}_orm.png"), optimize=True)
-    print(f"Generated PBR set: {name}")
+    print(f"Generated PBR set v2: {name}")
 
 
 def gen_wet_slate():
     y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
-    rows, cols = 10, 6
+    rows, cols = 8, 5
     row_id = np.floor(y * rows)
     row_frac = (y * rows) - row_id
     col_shift = (row_id % 2) * 0.5
@@ -99,174 +108,168 @@ def gen_wet_slate():
     col_id = np.floor(col_pos) % cols
     col_frac = col_pos - np.floor(col_pos)
 
-    # Tile-wise random variation
     rng = np.random.default_rng(101)
-    tile_tone = rng.uniform(0.75, 1.25, (rows, cols)).astype(np.float32)
+    tile_tone = rng.uniform(0.76, 1.24, (rows, cols)).astype(np.float32)
     tile_val = tile_tone[row_id.astype(np.int32) % rows, col_id.astype(np.int32)]
 
-    # Beveled gaps & horizontal overlap step
+    # Broad painterly bevel edges (prevents harsh sparkling highlights)
     gap_x = np.minimum(col_frac, 1.0 - col_frac)
     gap_y = np.minimum(row_frac, 1.0 - row_frac)
-    seam_x = np.clip(gap_x / 0.045, 0.0, 1.0)
-    seam_y = np.clip(gap_y / 0.06, 0.0, 1.0)
+    seam_x = np.clip(gap_x / 0.085, 0.0, 1.0)
+    seam_y = np.clip(gap_y / 0.095, 0.0, 1.0)
     bevel = np.minimum(seam_x, seam_y)
+    bevel = bevel * bevel * (3.0 - 2.0 * bevel)
 
-    micro = fbm(SIZE, 8, 5, 102)
-    streak = fbm(SIZE, 4, 4, 103)
-    wet_mask = np.clip((fbm(SIZE, 3, 4, 104) - 0.36) * 2.6, 0.0, 1.0)
+    micro = fbm(SIZE, 6, 4, 102)
+    wet_mask = np.clip((fbm(SIZE, 3, 4, 104) - 0.38) * 2.3, 0.0, 1.0)
+    streak = fbm(SIZE, 4, 3, 103)
 
-    # Stepped shingle ramp + chipping
-    height = bevel * (0.55 + 0.35 * row_frac + 0.14 * micro)
-    ao = np.clip(0.28 + 0.72 * bevel * (0.85 + 0.15 * micro), 0.18, 1.0)
+    height = bevel * (0.62 + 0.24 * row_frac + 0.12 * micro)
+    ao = np.clip(0.24 + 0.76 * bevel * (0.86 + 0.14 * micro), 0.18, 1.0)
 
-    # Slate blue-charcoal base (#1C2733) darkened when wet + tiny crevice moss
-    base = np.array([0.11, 0.155, 0.21], dtype=np.float32)
-    albedo = base[None, None, :] * (tile_val * (0.72 + 0.45 * micro))[:, :, None]
-    # Darken wet zones physically (wet stone lowers diffuse albedo)
-    albedo *= (1.0 - 0.38 * wet_mask)[:, :, None]
-    # Subtle damp moss in seams
-    moss = (1.0 - bevel) * np.clip(streak * 1.4 - 0.45, 0.0, 1.0)
-    albedo = albedo * (1.0 - moss[:, :, None]) + np.array([0.11, 0.16, 0.10], dtype=np.float32) * moss[:, :, None]
+    # Storm-slate charcoal blue-grey matching Zone 1A concept art
+    base = np.array([0.16, 0.20, 0.24], dtype=np.float32)
+    albedo = base[None, None, :] * (tile_val * (0.76 + 0.38 * micro))[:, :, None]
+    albedo *= (1.0 - 0.30 * wet_mask)[:, :, None]
+    moss = (1.0 - bevel) * np.clip(streak * 1.4 - 0.50, 0.0, 1.0)
+    albedo = albedo * (1.0 - moss[:, :, None]) + np.array([0.12, 0.17, 0.13], dtype=np.float32) * moss[:, :, None]
 
-    # Sharp roughness separation: wet patches 0.14..0.28, dry slate 0.68..0.85
-    roughness = np.clip(0.76 - 0.56 * wet_mask + 0.12 * (micro - 0.5) + (1.0 - bevel) * 0.2, 0.12, 0.95)
-    metallic = np.full((SIZE, SIZE), 0.04, dtype=np.float32)
-    save_pbr_set("wet_slate", albedo, height, ao, roughness, metallic, normal_strength=7.0)
+    # Creamy wet sheen (0.28..0.44) vs matte dry stone (0.74..0.88) — zero pin-prick sparkles!
+    roughness = np.clip(0.78 - 0.44 * wet_mask + 0.10 * (micro - 0.5) + (1.0 - bevel) * 0.18, 0.26, 0.94)
+    metallic = np.full((SIZE, SIZE), 0.03, dtype=np.float32)
+    save_pbr_set("wet_slate", albedo, height, ao, roughness, metallic, normal_strength=3.4, blur_passes=3)
 
 
 def gen_worn_wood():
     y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
-    planks = 8
+    planks = 6
     p_id = np.floor(x * planks).astype(np.int32)
     p_frac = (x * planks) - p_id
-    seam = np.clip(np.minimum(p_frac, 1.0 - p_frac) / 0.035, 0.0, 1.0)
+    seam = np.clip(np.minimum(p_frac, 1.0 - p_frac) / 0.055, 0.0, 1.0)
+    seam = seam * seam * (3.0 - 2.0 * seam)
 
-    # Horizontal butt joints staggered per plank
     joint_y = (y * 2.0 + (p_id * 0.37) % 1.0) % 1.0
-    joint_seam = np.clip(np.minimum(joint_y, 1.0 - joint_y) / 0.014, 0.0, 1.0)
+    joint_seam = np.clip(np.minimum(joint_y, 1.0 - joint_y) / 0.025, 0.0, 1.0)
     plank_mask = np.minimum(seam, joint_seam)
 
-    # Anisotropic wood grain along Y
     n_coarse = fbm(SIZE, 4, 4, 201)
-    grain_x = (x * 26.0 + n_coarse * 2.4 + p_id * 1.7)
+    grain_x = (x * 16.0 + n_coarse * 2.2 + p_id * 1.7)
     grain = 0.5 + 0.5 * np.sin(grain_x * math.pi * 2.0)
-    fine = fbm(SIZE, 16, 4, 202)
+    fine = fbm(SIZE, 10, 4, 202)
     grime = fbm(SIZE, 3, 4, 203)
 
     rng = np.random.default_rng(204)
-    p_var = rng.uniform(0.78, 1.18, planks).astype(np.float32)[p_id % planks]
+    p_var = rng.uniform(0.80, 1.16, planks).astype(np.float32)[p_id % planks]
 
-    height = plank_mask * (0.65 + 0.18 * grain + 0.17 * fine)
-    ao = np.clip(0.20 + 0.80 * plank_mask * (0.82 + 0.18 * grime), 0.15, 1.0)
+    height = plank_mask * (0.68 + 0.14 * grain + 0.14 * fine)
+    ao = np.clip(0.24 + 0.76 * plank_mask * (0.84 + 0.16 * grime), 0.18, 1.0)
 
-    base = np.array([0.23, 0.155, 0.115], dtype=np.float32)
-    albedo = base[None, None, :] * (p_var * (0.68 + 0.32 * grain + 0.25 * fine - 0.22 * grime))[:, :, None]
-    albedo *= (0.35 + 0.65 * plank_mask)[:, :, None]
+    base = np.array([0.24, 0.165, 0.12], dtype=np.float32)
+    albedo = base[None, None, :] * (p_var * (0.72 + 0.26 * grain + 0.20 * fine - 0.18 * grime))[:, :, None]
+    albedo *= (0.38 + 0.62 * plank_mask)[:, :, None]
 
-    # Worn slightly polished plank centers vs rough dusty seams
-    damp = np.clip((grime - 0.52) * 2.5, 0.0, 1.0)
-    roughness = np.clip(0.72 - 0.34 * damp + 0.15 * (1.0 - grain) + (1.0 - plank_mask) * 0.22, 0.28, 0.96)
+    damp = np.clip((grime - 0.50) * 2.2, 0.0, 1.0)
+    roughness = np.clip(0.76 - 0.28 * damp + 0.12 * (1.0 - grain) + (1.0 - plank_mask) * 0.18, 0.38, 0.96)
     metallic = np.zeros((SIZE, SIZE), dtype=np.float32)
-    save_pbr_set("worn_wood", albedo, height, ao, roughness, metallic, normal_strength=6.0)
+    save_pbr_set("worn_wood", albedo, height, ao, roughness, metallic, normal_strength=3.0, blur_passes=2)
 
 
 def gen_dorm_wallpaper():
     y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
-    # Victorian vertical damask stripes & diamond medallions
-    stripe = 0.5 + 0.5 * np.cos(x * 12.0 * math.pi * 2.0)
-    dx = np.abs(((x * 6.0) % 1.0) - 0.5) * 2.0
-    dy = np.abs(((y * 6.0) % 1.0) - 0.5) * 2.0
+    stripe = 0.5 + 0.5 * np.cos(x * 10.0 * math.pi * 2.0)
+    dx = np.abs(((x * 5.0) % 1.0) - 0.5) * 2.0
+    dy = np.abs(((y * 5.0) % 1.0) - 0.5) * 2.0
     diamond = np.clip(1.0 - (dx + dy), 0.0, 1.0)
     motif = np.clip(0.45 * stripe + 0.75 * (diamond ** 1.6), 0.0, 1.0)
 
     damp_stain = fbm(SIZE, 3, 5, 301)
-    peel_noise = fbm(SIZE, 6, 4, 302)
-    peel_mask = np.clip((peel_noise - 0.63) * 7.0, 0.0, 1.0)  # Exposed damp plaster patches
-    fine = fbm(SIZE, 24, 3, 303)
+    peel_noise = fbm(SIZE, 5, 4, 302)
+    peel_mask = np.clip((peel_noise - 0.62) * 6.5, 0.0, 1.0)
+    fine = fbm(SIZE, 16, 3, 303)
 
-    # Damp olive wallpaper (#2E352B) + dark exposed plaster underneath
-    wall_col = np.array([0.18, 0.215, 0.165], dtype=np.float32)
-    motif_col = np.array([0.25, 0.29, 0.215], dtype=np.float32)
-    plaster_col = np.array([0.10, 0.11, 0.105], dtype=np.float32)
+    wall_col = np.array([0.21, 0.25, 0.19], dtype=np.float32)
+    motif_col = np.array([0.28, 0.32, 0.24], dtype=np.float32)
+    plaster_col = np.array([0.13, 0.14, 0.135], dtype=np.float32)
 
     albedo = wall_col[None, None, :] * (1.0 - motif[:, :, None]) + motif_col[None, None, :] * motif[:, :, None]
-    albedo *= (0.65 + 0.45 * damp_stain)[:, :, None]
-    albedo = albedo * (1.0 - peel_mask[:, :, None]) + plaster_col[None, None, :] * (0.75 + 0.4 * fine)[:, :, None] * peel_mask[:, :, None]
+    albedo *= (0.68 + 0.42 * damp_stain)[:, :, None]
+    albedo = albedo * (1.0 - peel_mask[:, :, None]) + plaster_col[None, None, :] * (0.78 + 0.35 * fine)[:, :, None] * peel_mask[:, :, None]
 
-    height = (1.0 - peel_mask * 0.45) * (0.6 + 0.12 * motif + 0.15 * fine)
-    ao = np.clip(0.45 + 0.55 * (1.0 - peel_mask * 0.5) * (0.75 + 0.25 * damp_stain), 0.25, 1.0)
-    roughness = np.clip(0.84 - 0.22 * (1.0 - damp_stain) + 0.08 * fine, 0.52, 0.96)
+    height = (1.0 - peel_mask * 0.42) * (0.6 + 0.10 * motif + 0.14 * fine)
+    ao = np.clip(0.48 + 0.52 * (1.0 - peel_mask * 0.45) * (0.78 + 0.22 * damp_stain), 0.28, 1.0)
+    roughness = np.clip(0.86 - 0.18 * (1.0 - damp_stain) + 0.06 * fine, 0.58, 0.96)
     metallic = np.zeros((SIZE, SIZE), dtype=np.float32)
-    save_pbr_set("dorm_wallpaper", albedo, height, ao, roughness, metallic, normal_strength=4.5)
+    save_pbr_set("dorm_wallpaper", albedo, height, ao, roughness, metallic, normal_strength=2.6, blur_passes=2)
 
 
 def gen_rusted_iron():
     coarse = fbm(SIZE, 4, 5, 401)
-    detail = fbm(SIZE, 16, 4, 402)
-    rust_mask = np.clip((coarse + 0.35 * detail - 0.62) * 3.2, 0.0, 1.0)
+    detail = fbm(SIZE, 12, 4, 402)
+    rust_mask = np.clip((coarse + 0.35 * detail - 0.58) * 3.0, 0.0, 1.0)
 
-    iron_col = np.array([0.14, 0.155, 0.175], dtype=np.float32)
-    rust_col = np.array([0.33, 0.145, 0.075], dtype=np.float32)
+    iron_col = np.array([0.15, 0.17, 0.19], dtype=np.float32)
+    rust_col = np.array([0.34, 0.16, 0.085], dtype=np.float32)
     albedo = iron_col[None, None, :] * (1.0 - rust_mask[:, :, None]) + rust_col[None, None, :] * rust_mask[:, :, None]
-    albedo *= (0.75 + 0.4 * detail)[:, :, None]
+    albedo *= (0.76 + 0.36 * detail)[:, :, None]
 
-    height = 0.55 + 0.25 * detail - 0.22 * rust_mask
-    ao = np.clip(0.55 + 0.45 * detail * (1.0 - 0.25 * rust_mask), 0.3, 1.0)
-    # Huge roughness + metallic split: oily bare iron gleams, rust stays chalky matte!
-    roughness = np.clip(0.28 + 0.60 * rust_mask + 0.10 * (detail - 0.5), 0.20, 0.95)
-    metallic = np.clip(0.88 * (1.0 - rust_mask), 0.05, 0.92)
-    save_pbr_set("rusted_iron", albedo, height, ao, roughness, metallic, normal_strength=5.5)
+    height = 0.55 + 0.20 * detail - 0.18 * rust_mask
+    ao = np.clip(0.55 + 0.45 * detail * (1.0 - 0.22 * rust_mask), 0.32, 1.0)
+    roughness = np.clip(0.36 + 0.52 * rust_mask + 0.08 * (detail - 0.5), 0.30, 0.94)
+    metallic = np.clip(0.78 * (1.0 - rust_mask), 0.05, 0.85)
+    save_pbr_set("rusted_iron", albedo, height, ao, roughness, metallic, normal_strength=2.8, blur_passes=2)
 
 
 def gen_cellar_brick():
     y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
-    rows, cols = 12, 6
+    rows, cols = 10, 5
     r_id = np.floor(y * rows)
     r_frac = (y * rows) - r_id
     c_pos = x * cols + (r_id % 2) * 0.5
     c_id = np.floor(c_pos) % cols
     c_frac = c_pos - np.floor(c_pos)
 
-    sx = np.clip(np.minimum(c_frac, 1.0 - c_frac) / 0.055, 0.0, 1.0)
-    sy = np.clip(np.minimum(r_frac, 1.0 - r_frac) / 0.09, 0.0, 1.0)
+    sx = np.clip(np.minimum(c_frac, 1.0 - c_frac) / 0.09, 0.0, 1.0)
+    sy = np.clip(np.minimum(r_frac, 1.0 - r_frac) / 0.12, 0.0, 1.0)
     brick_mask = np.minimum(sx, sy)
+    brick_mask = brick_mask * brick_mask * (3.0 - 2.0 * brick_mask)
 
     rng = np.random.default_rng(501)
-    b_var = rng.uniform(0.74, 1.24, (rows, cols)).astype(np.float32)
+    b_var = rng.uniform(0.76, 1.24, (rows, cols)).astype(np.float32)
     b_val = b_var[r_id.astype(np.int32) % rows, c_id.astype(np.int32)]
 
-    n_med = fbm(SIZE, 8, 5, 502)
-    wet = np.clip((fbm(SIZE, 3, 4, 503) - 0.42) * 2.3, 0.0, 1.0)
+    n_med = fbm(SIZE, 6, 4, 502)
+    wet = np.clip((fbm(SIZE, 3, 4, 503) - 0.44) * 2.0, 0.0, 1.0)
 
-    brick_col = np.array([0.23, 0.14, 0.12], dtype=np.float32) * (b_val * (0.75 + 0.4 * n_med))[:, :, None]
-    mortar_col = np.array([0.09, 0.095, 0.10], dtype=np.float32)
+    # Warm aged terracotta Victorian brick contrasting stormy slate blue!
+    brick_col = np.array([0.30, 0.175, 0.135], dtype=np.float32) * (b_val * (0.78 + 0.36 * n_med))[:, :, None]
+    mortar_col = np.array([0.13, 0.135, 0.14], dtype=np.float32)
     albedo = mortar_col[None, None, :] * (1.0 - brick_mask[:, :, None]) + brick_col * brick_mask[:, :, None]
-    albedo *= (1.0 - 0.32 * wet)[:, :, None]
+    albedo *= (1.0 - 0.24 * wet)[:, :, None]
 
-    height = brick_mask * (0.72 + 0.24 * n_med)
-    ao = np.clip(0.24 + 0.76 * brick_mask * (0.8 + 0.2 * n_med), 0.18, 1.0)
-    roughness = np.clip(0.82 - 0.44 * wet + (1.0 - brick_mask) * 0.15, 0.26, 0.96)
+    height = brick_mask * (0.72 + 0.22 * n_med)
+    ao = np.clip(0.28 + 0.72 * brick_mask * (0.82 + 0.18 * n_med), 0.20, 1.0)
+    # Matte weathered brickwork (no bright vertical glint lines!)
+    roughness = np.clip(0.84 - 0.28 * wet + (1.0 - brick_mask) * 0.12, 0.48, 0.96)
     metallic = np.zeros((SIZE, SIZE), dtype=np.float32)
-    save_pbr_set("cellar_brick", albedo, height, ao, roughness, metallic, normal_strength=7.5)
+    save_pbr_set("cellar_brick", albedo, height, ao, roughness, metallic, normal_strength=3.6, blur_passes=3)
 
 
 def gen_fabric_cloak():
-    y, x = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
-    weave_x = 0.5 + 0.5 * np.sin(x * 160.0 * math.pi * 2.0)
-    weave_y = 0.5 + 0.5 * np.sin(y * 160.0 * math.pi * 2.0)
-    weave = 0.5 * (weave_x + weave_y)
-    folds = fbm(SIZE, 4, 5, 601)
-    damp = np.clip((fbm(SIZE, 3, 4, 602) - 0.46) * 2.2, 0.0, 1.0)
+    # Painterly matte-damp canvas/raincoat fabric — ZERO high-frequency Moire stripes!
+    folds_broad = fbm(SIZE, 3, 4, 601)
+    folds_fine = fbm(SIZE, 8, 4, 603)
+    grain = fbm(SIZE, 24, 2, 604)
+    damp = np.clip((fbm(SIZE, 3, 4, 602) - 0.48) * 2.0, 0.0, 1.0)
 
-    # Neutral bright cloth albedo (tinted per squad member in Godot material!)
-    base_val = 0.78 + 0.14 * weave + 0.12 * (folds - 0.5) - 0.12 * damp
+    # Soft shaded neutral cloth base (tinted richly per squad member in Godot!)
+    base_val = 0.76 + 0.14 * (folds_broad - 0.5) + 0.08 * (folds_fine - 0.5) + 0.04 * (grain - 0.5) - 0.10 * damp
     albedo = np.stack([base_val, base_val, base_val], axis=-1)
-    height = 0.5 + 0.28 * folds + 0.14 * weave
-    ao = np.clip(0.55 + 0.45 * folds, 0.38, 1.0)
-    # Raincoat / poncho damp sheen variation
-    roughness = np.clip(0.76 - 0.36 * damp + 0.1 * weave, 0.30, 0.94)
+    height = 0.5 + 0.22 * folds_broad + 0.12 * folds_fine + 0.04 * grain
+    ao = np.clip(0.62 + 0.38 * folds_broad, 0.44, 1.0)
+    # Soft matte cloth with gentle damp rain sheen (no glowing plastic!)
+    roughness = np.clip(0.74 - 0.24 * damp + 0.08 * (1.0 - folds_fine), 0.42, 0.92)
     metallic = np.zeros((SIZE, SIZE), dtype=np.float32)
-    save_pbr_set("fabric_cloak", albedo, height, ao, roughness, metallic, normal_strength=3.2)
+    save_pbr_set("fabric_cloak", albedo, height, ao, roughness, metallic, normal_strength=1.4, blur_passes=2)
 
 
 if __name__ == "__main__":
@@ -276,4 +279,4 @@ if __name__ == "__main__":
     gen_rusted_iron()
     gen_cellar_brick()
     gen_fabric_cloak()
-    print("All 6 seamless 1024x1024 PBR texture sets generated successfully!")
+    print("All 6 v2 seamless 1024x1024 PBR texture sets generated!")
