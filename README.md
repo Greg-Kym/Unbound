@@ -64,7 +64,7 @@ Unbound/
 
 - [x] **Phase 0 — Game Plan, Prompt Engineering Bible & Concept Art Anchors**
 - [x] **Phase 1 — Godot 4.7 Mobile Vulkan Bootstrap, Shader Suite & USB Playable Build (Infinix GT 30 Pro)**
-- [ ] **Phase 2 — Squad Character Controller, Co-op Interactions & 2–4 Player LAN Discovery**
+- [x] **Phase 2 — Squad Character Controller, Co-op Interactions & 2–4 Player LAN Discovery**
 - [ ] **Phase 3 — Chapter 1 Production (*The Dormitory of Still Water*: Zones 1A–1D + *The Matron* AI + Audio)**
 - [ ] **Phase 4 — Profiling, Quality Tiers & Chapter 1 Android Release (`v0.1.0`)**
 - [ ] **Phase 5 — Online Room Codes, Chapter 2 (*Clockwork Factory*), Chapter 3 (*Signal City*) & iOS Port**

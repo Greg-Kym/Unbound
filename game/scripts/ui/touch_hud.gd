@@ -3,7 +3,9 @@ extends CanvasLayer
 
 # UNBOUND — Minimalist Diegetic Multi-Touch Mobile Controls
 # Zero cluttered HUD: invisible floating left thumbstick + 4 clean dark-glass right-side actions
-# + compact top-right Squad Color Switcher & Live Graphics/FPS Pill.
+# + compact top-left MENU button & top-right Squad/GFX pills.
+
+signal menu_pressed()
 
 @export var player: SquadMemberController
 
@@ -20,6 +22,15 @@ var _squad_name: String = "Ember"
 var _squad_color: Color = Color("#F2B705")
 
 
+func set_player(p: SquadMemberController) -> void:
+	player = p
+	if player:
+		if not player.profile_changed.is_connected(_on_profile_changed):
+			player.profile_changed.connect(_on_profile_changed)
+		var prof: Dictionary = SquadProfiles.get_profile(player.squad_index)
+		_on_profile_changed(prof)
+
+
 func _ready() -> void:
 	layer = 10
 	_overlay = _TouchOverlay.new(self)
@@ -29,9 +40,7 @@ func _ready() -> void:
 	_layout_buttons()
 	get_viewport().size_changed.connect(_layout_buttons)
 	if player:
-		player.profile_changed.connect(_on_profile_changed)
-		var p: Dictionary = SquadProfiles.get_profile(player.squad_index)
-		_on_profile_changed(p)
+		set_player(player)
 
 
 func _on_profile_changed(prof: Dictionary) -> void:
@@ -83,6 +92,14 @@ func _layout_buttons() -> void:
 			"pressed": false,
 			"hold_time": 0.0,
 		},
+		"menu_pill": {
+			"pos": Vector2(u * 1.15, u * 0.78),
+			"radius": u * 0.60,
+			"label": "MENU",
+			"touch_id": -1,
+			"pressed": false,
+			"hold_time": 0.0,
+		},
 		"squad_pill": {
 			"pos": Vector2(vp.x - u * 3.65, u * 0.78),
 			"radius": u * 0.62,
@@ -125,9 +142,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_pointer_down(id: int, pos: Vector2, pills_only: bool = false) -> void:
-	# Check buttons first
+	if not visible:
+		return
 	for key in _buttons.keys():
-		if pills_only and key != "squad_pill" and key != "gfx_pill":
+		if pills_only and key != "squad_pill" and key != "gfx_pill" and key != "menu_pill":
 			continue
 		var btn: Dictionary = _buttons[key]
 		if pos.distance_to(btn["pos"]) <= btn["radius"] * 1.25:
@@ -190,8 +208,11 @@ func _on_button_pressed(key: String) -> void:
 			player.touch_grab_held = true
 		"crouch":
 			player.touch_crouch_held = true
+		"menu_pill":
+			menu_pressed.emit()
 		"squad_pill":
-			player.apply_squad_profile(player.squad_index + 1)
+			if NetworkManager.mode == NetworkManager.Mode.SOLO:
+				player.apply_squad_profile(player.squad_index + 1)
 		"gfx_pill":
 			GraphicsManager.cycle_preset()
 
@@ -243,6 +264,13 @@ class _TouchOverlay extends Control:
 			var p: Vector2 = btn["pos"]
 			var r: float = btn["radius"]
 			var pressed: bool = btn["pressed"]
+
+			if key == "menu_pill":
+				var rectm := Rect2(p - Vector2(r * 1.15, r * 0.58), Vector2(r * 2.3, r * 1.16))
+				draw_rect(rectm, Color(0.05, 0.07, 0.10, 0.58), true)
+				draw_rect(rectm, Color(0.65, 0.78, 0.88, 0.55), false, 2.0)
+				draw_string(font, Vector2(rectm.position.x + 18.0, p.y + 6.0), "LAN / MENU", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.90, 0.94, 0.98, 0.90))
+				continue
 
 			if key == "squad_pill":
 				var rect := Rect2(p - Vector2(r * 1.55, r * 0.58), Vector2(r * 3.1, r * 1.16))

@@ -1,44 +1,48 @@
 extends Node
 
-# UNBOUND — Official Palette & Identity Registry for The Four Unbound
-# Locked to prompts/00_style_lock.md
+# UNBOUND — Official Palette, Hero Model & Identity Registry for The Four Unbound
+# Locked to prompts/00_style_lock.md & docs/concept_art/squad_lineup.jpg
 
 const PROFILES: Array[Dictionary] = [
 	{
 		"id": 0,
 		"name": "Ember",
+		"model_path": "res://assets/models/kid_ember.glb",
 		"cloak_color": Color("#F2B705"),
 		"lantern_color": Color("#FF9E2C"),
 		"lantern_core": Color("#FFD97D"),
 		"rim_color": Color("#FFE082"),
-		"wetness": 0.45,
+		"wetness": 0.34,
 	},
 	{
 		"id": 1,
 		"name": "Moss",
+		"model_path": "res://assets/models/kid_moss.glb",
 		"cloak_color": Color("#19B5B8"),
 		"lantern_color": Color("#3CE8E8"),
 		"lantern_core": Color("#A6FFFF"),
 		"rim_color": Color("#6DF0F0"),
-		"wetness": 0.35,
+		"wetness": 0.28,
 	},
 	{
 		"id": 2,
 		"name": "Rust",
+		"model_path": "res://assets/models/kid_rust.glb",
 		"cloak_color": Color("#D93829"),
 		"lantern_color": Color("#FF5A36"),
 		"lantern_core": Color("#FFB07C"),
 		"rim_color": Color("#FF8A75"),
-		"wetness": 0.25,
+		"wetness": 0.20,
 	},
 	{
 		"id": 3,
 		"name": "Ash",
+		"model_path": "res://assets/models/kid_ash.glb",
 		"cloak_color": Color("#B8A9E6"),
 		"lantern_color": Color("#D4C8FF"),
 		"lantern_core": Color("#F2EDFF"),
 		"rim_color": Color("#DFD6FF"),
-		"wetness": 0.20,
+		"wetness": 0.16,
 	},
 ]
 
